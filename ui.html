@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  /* Matches Figma's own panels: its theme variables (themeColors: true) and its UI type size. */
+  :root {
+    --bg: var(--figma-color-bg, #fff);
+    --bg-hover: var(--figma-color-bg-hover, #f5f5f5);
+    --bg-2: var(--figma-color-bg-secondary, #f5f5f5);
+    --text: var(--figma-color-text, #1e1e1e);
+    --text-2: var(--figma-color-text-secondary, #757575);
+    --text-3: var(--figma-color-text-tertiary, #b3b3b3);
+    --border: var(--figma-color-border, #e6e6e6);
+    --brand: var(--figma-color-bg-brand, #0d99ff);
+    --on-brand: var(--figma-color-text-onbrand, #fff);
+    --danger: var(--figma-color-text-danger, #dc3412);
+    --focus: var(--figma-color-border-selected, #0d99ff);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 11px/16px Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--text); background: var(--bg);
+    display: flex; flex-direction: column;
+  }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  button { cursor: default; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+
+  header { padding: 8px 8px 4px; border-bottom: 1px solid var(--border); }
+  .search {
+    width: 100%; height: 28px; padding: 0 8px; border: 1px solid var(--border);
+    border-radius: 5px; background: var(--bg);
+  }
+  .search::placeholder { color: var(--text-3); }
+
+  main { flex: 1; overflow-y: auto; padding-bottom: 8px; }
+  .section-head {
+    display: flex; align-items: center; gap: 4px;
+    padding: 12px 8px 4px 16px; font-weight: 600;
+  }
+  .section-head .grow { flex: 1; }
+
+  .row {
+    display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+    width: 100%; height: 32px; padding: 0 12px 0 16px; border: 0; background: none;
+    text-align: left;
+  }
+  .row:hover { background: var(--bg-hover); }
+  .row .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .sample { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .row .count { color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+  .set-head { display: flex; align-items: center; gap: 2px; padding: 8px 8px 0 16px; }
+  .set-head .title { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .set-head .meta { color: var(--text-2); font-weight: 400; }
+  .thumbs { display: flex; gap: 4px; padding: 6px 12px 8px 16px; overflow: hidden; }
+  .thumbs img { width: 32px; height: 32px; object-fit: cover; border-radius: 2px; flex: none; }
+  .thumb-row { cursor: default; }
+  .thumb-row:hover { background: var(--bg-hover); }
+
+  .btn {
+    height: 24px; padding: 0 8px; border-radius: 5px; border: 1px solid var(--border);
+    background: var(--bg); white-space: nowrap;
+  }
+  .btn:hover { background: var(--bg-hover); }
+  .btn.primary { background: var(--brand); color: var(--on-brand); border-color: transparent; }
+  .btn.ghost { border-color: transparent; color: var(--text-2); }
+  .btn.ghost:hover { color: var(--text); }
+  .btn.danger:hover { color: var(--danger); }
+
+  .empty { display: flex; align-items: center; gap: 8px; padding: 4px 8px 4px 16px; color: var(--text-2); }
+  .empty span { flex: 1; }
+
+  .form { padding: 8px 16px 12px; display: grid; gap: 8px; background: var(--bg-2); border-bottom: 1px solid var(--border); }
+  .form label { display: grid; gap: 4px; color: var(--text-2); }
+  .form input[type=text], .form textarea {
+    width: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--text);
+  }
+  .form textarea { height: 120px; resize: vertical; }
+  .form .check { display: flex; align-items: center; gap: 6px; color: var(--text); }
+  .form .actions { display: flex; justify-content: flex-end; gap: 6px; }
+  .form .note { color: var(--text-2); margin: 0; }
+  .form .error { color: var(--danger); margin: 0; }
+
+  footer {
+    display: flex; align-items: center; gap: 8px; padding: 8px; border-top: 1px solid var(--border);
+  }
+  footer .status { flex: 1; color: var(--text-2); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .seg { display: flex; background: var(--bg-2); border-radius: 5px; padding: 2px; }
+  .seg button { height: 20px; padding: 0 8px; border: 0; border-radius: 4px; background: none; color: var(--text-2); }
+  .seg button[aria-pressed=true] { background: var(--bg); color: var(--text); box-shadow: 0 0 0 1px var(--border); }
+
+  .drop {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: var(--bg); border: 2px dashed var(--brand); color: var(--text); font-weight: 500;
+  }
+  body.dragging .drop { display: flex; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <input class="search" id="search" type="search" placeholder="Search content" autocomplete="off">
+</header>
+
+<div class="form" id="form" hidden>
+  <label id="pasteWrap">Values, one per line
+    <textarea id="paste" placeholder="Ana Souza&#10;Kenji Watanabe&#10;Maria Gonzalez"></textarea>
+  </label>
+  <label>Name
+    <input type="text" id="setName" placeholder="Customers">
+  </label>
+  <p class="note" id="preview"></p>
+  <label class="check"><input type="checkbox" id="share"> Share with everyone in this file</label>
+  <p class="error" id="formError" hidden></p>
+  <div class="actions">
+    <button class="btn" id="cancel">Cancel</button>
+    <button class="btn primary" id="save">Save</button>
+  </div>
+</div>
+
+<main id="list"></main>
+
+<footer>
+  <span class="status" id="status">Select layers to fill</span>
+  <div class="seg" role="group" aria-label="Order">
+    <button id="orderSeq" aria-pressed="true">In order</button>
+    <button id="orderRand" aria-pressed="false">Random</button>
+  </div>
+</footer>
+
+<input type="file" id="file" multiple accept=".csv,.tsv,.txt,.json,image/png,image/jpeg,image/gif,image/webp" hidden>
+<div class="drop">Drop CSV, JSON, TXT or images</div>
+
+<script>
+// ---------- built-in content (generated locally, no network) ----------
+
+var FIRST = ['Ana','Kenji','Maria','Liam','Aisha','Lucas','Sofia','Noah','Priya','Mateo','Chloe','Omar','Yuki','Ella','Tomas','Nia','Leo','Fatima','Hugo','Ines','Arjun','Mila','Kofi','Zoe','Ravi','Lena','Diego','Hana','Felix','Amara','Jonas','Sara','Malik','Elif','Theo','Camila','Sven','Leila','Oscar','Mei'];
+var LAST = ['Souza','Watanabe','Gonzalez','Murphy','Khan','Silva','Rossi','Becker','Patel','Fernandez','Martin','Haddad','Tanaka','Novak','Jensen','Okafor','Dubois','Rahman','Lindqvist','Costa','Sharma','Kowalski','Mensah','Fischer','Nair','Schmidt','Ortega','Kim','Weber','Adeyemi','Berg','Cohen','Ali','Yilmaz','Laurent','Reyes','Nilsson','Moreau','Andersen','Chen'];
+var COMPANY = ['Northwind','Bluefield Labs','Harbor & Co','Quarry','Tidewater','Pinecrest','Lumen Studio','Atlas Freight','Granite Health','Kestrel','Meridian Bank','Foxglove','Ironbark','Sablewood','Brightline','Copperleaf','Driftwood Media','Evergreen Foods','Halcyon','Juniper Works'];
+var JOBS = ['Product designer','Software engineer','Marketing lead','Data analyst','Customer success manager','Head of sales','UX researcher','Content strategist','Operations manager','Account executive','Frontend developer','Brand designer','Finance director','HR partner','Product manager','Support specialist'];
+var CITIES = [['Lisbon','Portugal'],['Osaka','Japan'],['Mexico City','Mexico'],['Dublin','Ireland'],['Lahore','Pakistan'],['São Paulo','Brazil'],['Milan','Italy'],['Hamburg','Germany'],['Pune','India'],['Madrid','Spain'],['Lyon','France'],['Amman','Jordan'],['Toronto','Canada'],['Accra','Ghana'],['Stockholm','Sweden'],['Seoul','South Korea'],['Melbourne','Australia'],['Austin','United States'],['Cape Town','South Africa'],['Bogotá','Colombia']];
+var STREETS = ['Oak Street','Rua Augusta','Harbor Road','Maple Avenue','Station Lane','King Street','Via Roma','Park Drive','Mill Road','Elm Court','Bridge Street','High Street'];
+var DOMAINS = ['mail.com','example.com','inbox.org','post.net'];
+var WORDS = 'the quick team ships small changes often and listens to what people need before adding more features to a busy screen every detail should earn its place on the page good copy is short clear and kind'.split(' ');
+var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+function int(a, b) { return a + Math.floor(Math.random() * (b - a + 1)); }
+function pad(n) { return n < 10 ? '0' + n : '' + n; }
+function slug(s) { return s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ''); }
+function sentence(min, max) {
+  var n = int(min, max), w = [];
+  for (var i = 0; i < n; i++) w.push(pick(WORDS));
+  var s = w.join(' ');
+  return s.charAt(0).toUpperCase() + s.slice(1) + '.';
+}
+function person() { return { f: pick(FIRST), l: pick(LAST) }; }
+
+var BUILTIN = [
+  { name: 'Full name', make: function () { var p = person(); return p.f + ' ' + p.l; } },
+  { name: 'First name', make: function () { return pick(FIRST); } },
+  { name: 'Last name', make: function () { return pick(LAST); } },
+  { name: 'Email', make: function () { var p = person(); return slug(p.f) + '.' + slug(p.l) + '@' + pick(DOMAINS); } },
+  { name: 'Username', make: function () { var p = person(); return '@' + slug(p.f) + slug(p.l).slice(0, int(1, 4)) + (Math.random() < .4 ? int(1, 99) : ''); } },
+  { name: 'Phone', make: function () { return '+1 (' + int(201, 989) + ') ' + int(200, 999) + '-' + pad(int(0, 99)) + pad(int(0, 99)); } },
+  { name: 'Company', make: function () { return pick(COMPANY); } },
+  { name: 'Job title', make: function () { return pick(JOBS); } },
+  { name: 'City', make: function () { return pick(CITIES)[0]; } },
+  { name: 'Country', make: function () { return pick(CITIES)[1]; } },
+  { name: 'Street address', make: function () { return int(1, 980) + ' ' + pick(STREETS); } },
+  { name: 'Website', make: function () { return slug(pick(COMPANY)) + '.com'; } },
+  { name: 'Date', make: function () { return int(1, 28) + ' ' + pick(MONTHS) + ' ' + int(2023, 2027); } },
+  { name: 'Time', make: function () { return int(1, 12) + ':' + pad(int(0, 11) * 5) + ' ' + pick(['AM', 'PM']); } },
+  { name: 'Relative time', make: function () { var n = int(1, 59); return pick([n + ' min ago', int(1, 23) + ' h ago', int(2, 6) + ' days ago', 'Yesterday', 'Just now']); } },
+  { name: 'Price', make: function () { return '$' + int(1, 499) + '.' + pick(['00', '50', '99', '49']); } },
+  { name: 'Percentage', make: function () { return int(1, 99) + '%'; } },
+  { name: 'Number', make: function () { return int(1, 9999).toLocaleString('en-US'); } },
+  { name: 'Rating', make: function () { return (int(30, 50) / 10).toFixed(1); } },
+  { name: 'Short sentence', make: function () { return sentence(4, 8); } },
+  { name: 'Paragraph', make: function () { return sentence(8, 14) + ' ' + sentence(6, 12) + ' ' + sentence(5, 10); } }
+];
+function generate(item) { var out = []; for (var i = 0; i < 200; i++) out.push(item.make()); return out; }
+
+// ---------- state ----------
+
+var datasets = [];
+var order = 'sequential';
+var draft = null;      // dataset being created in the form
+var selection = { count: 0, text: 0, image: 0 };
+var $ = function (id) { return document.getElementById(id); };
+
+function post(msg) { parent.postMessage({ pluginMessage: msg }, '*'); }
+
+// ---------- rendering ----------
+
+function el(tag, attrs, kids) {
+  var n = document.createElement(tag);
+  for (var k in attrs || {}) {
+    if (k === 'text') n.textContent = attrs[k];
+    else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), attrs[k]);
+    else n.setAttribute(k, attrs[k]);
+  }
+  (kids || []).forEach(function (c) { if (c) n.appendChild(c); });
+  return n;
+}
+
+function valueRow(name, values, cls, onClick) {
+  var sample = values.slice(0, 3).join(', ');
+  return el('button', { class: 'row ' + (cls || ''), title: 'Fill selection with ' + name, onclick: onClick }, [
+    el('span', { class: 'name', text: name }),
+    el('span', { class: 'sample', text: sample }),
+    el('span', { class: 'count', text: values.length })
+  ]);
+}
+
+function matches(q, text) { return !q || text.toLowerCase().indexOf(q) !== -1; }
+
+function render() {
+  var q = $('search').value.trim().toLowerCase();
+  var list = $('list');
+  list.textContent = '';
+
+  // Your data
+  list.appendChild(el('div', { class: 'section-head' }, [
+    el('span', { class: 'grow', text: 'Your data' }),
+    el('button', { class: 'btn ghost', text: 'Paste list', onclick: openPaste }),
+    el('button', { class: 'btn', text: 'Upload', onclick: function () { $('file').click(); } })
+  ]));
+
+  var shown = 0;
+  datasets.forEach(function (d) {
+    var colsShown = d.kind === 'image' ? [] : d.columns.filter(function (c) { return matches(q, d.name + ' ' + c.name); });
+    if (d.kind === 'image' ? !matches(q, d.name) : !colsShown.length) return;
+    shown++;
+    var multi = d.kind !== 'image' && d.columns.length > 1;
+    var meta = d.kind === 'image' ? d.images.length + ' images' : multi ? d.columns.length + ' columns' : '';
+    var scope = d.scope === 'file' ? 'Shared in file' : '';
+    list.appendChild(el('div', { class: 'set-head' }, [
+      el('span', { class: 'title', title: d.name }, [
+        document.createTextNode(d.name + ' '),
+        el('span', { class: 'meta', text: [meta, scope].filter(Boolean).join(' · ') })
+      ]),
+      multi ? el('button', { class: 'btn', text: 'Fill rows', title: 'Each selected frame gets one row. Name text layers after your columns.',
+        onclick: function () { post({ type: 'fill-rows', columns: d.columns, order: order }); } }) : null,
+      el('button', { class: 'btn ghost danger', text: 'Delete', 'aria-label': 'Delete ' + d.name, onclick: function () { remove(d, this); } })
+    ]));
+    if (d.kind === 'image') {
+      var strip = el('div', { class: 'thumbs thumb-row', role: 'button', tabindex: '0', title: 'Fill selection with ' + d.name },
+        d.images.slice(0, 7).map(function (src) { return el('img', { src: src, alt: '' }); }));
+      var fill = function () { fillImages(d); };
+      strip.addEventListener('click', fill);
+      strip.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fill(); } });
+      list.appendChild(strip);
+    } else {
+      colsShown.forEach(function (c) {
+        list.appendChild(valueRow(multi ? c.name : 'All values', c.values, 'col', function () {
+          post({ type: 'fill-text', values: c.values, order: order });
+        }));
+      });
+    }
+  });
+  if (!shown) {
+    list.appendChild(el('div', { class: 'empty' }, [
+      el('span', { text: q ? 'Nothing in your data matches.' : 'Upload a CSV, JSON, TXT or images, or drop them here.' })
+    ]));
+  }
+
+  // Built-in
+  var items = BUILTIN.filter(function (b) { return matches(q, b.name); });
+  if (items.length) list.appendChild(el('div', { class: 'section-head' }, [el('span', { class: 'grow', text: 'Built-in' })]));
+  items.forEach(function (b) {
+    var preview = [b.make(), b.make(), b.make()];
+    var row = valueRow(b.name, preview, '', function () { post({ type: 'fill-text', values: generate(b), order: 'sequential' }); });
+    row.querySelector('.count').textContent = '';
+    list.appendChild(row);
+  });
+}
+
+function renderStatus() {
+  var s = selection, t;
+  if (!s.count) t = 'Select layers to fill';
+  else {
+    var parts = [];
+    if (s.text) parts.push(s.text + ' text');
+    if (s.image) parts.push(s.image + ' image');
+    t = parts.length ? parts.join(', ') + ' layer' + ((s.text + s.image) === 1 ? '' : 's') : s.count + ' selected, nothing fillable';
+  }
+  $('status').textContent = t;
+}
+
+// ---------- actions ----------
+
+// Figma plugin windows block confirm(), so delete asks for a second click instead.
+var armed = null;
+function remove(d, btn) {
+  if (armed !== d.id) {
+    armed = d.id;
+    btn.textContent = d.scope === 'file' ? 'Delete for everyone?' : 'Click to delete';
+    setTimeout(function () { if (armed === d.id) { armed = null; btn.textContent = 'Delete'; } }, 3000);
+    return;
+  }
+  armed = null;
+  post({ type: 'delete', id: d.id, scope: d.scope });
+}
+
+function dataURLToBytes(src) {
+  var bin = atob(src.split(',')[1]);
+  var bytes = new Uint8Array(bin.length);
+  for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function fillImages(d) {
+  post({ type: 'fill-images', images: d.images.map(dataURLToBytes), order: order });
+}
+
+function setOrder(o) {
+  order = o;
+  $('orderSeq').setAttribute('aria-pressed', o === 'sequential');
+  $('orderRand').setAttribute('aria-pressed', o === 'random');
+}
+
+// ---------- form ----------
+
+function openPaste() {
+  draft = { kind: 'paste' };
+  $('pasteWrap').hidden = false;
+  $('paste').value = '';
+  $('setName').value = '';
+  $('preview').textContent = '';
+  showForm();
+  $('paste').focus();
+}
+
+function openDraft(d) {
+  draft = d;
+  $('pasteWrap').hidden = true;
+  $('setName').value = d.name;
+  $('preview').textContent = d.kind === 'image'
+    ? d.images.length + ' image' + (d.images.length === 1 ? '' : 's') + ' ready.'
+    : d.columns.length === 1
+      ? d.columns[0].values.length + ' values found.'
+      : d.columns[0].values.length + ' rows, columns: ' + d.columns.map(function (c) { return c.name; }).join(', ') + '.';
+  showForm();
+  $('setName').focus();
+  $('setName').select();
+}
+
+function showForm() {
+  $('formError').hidden = true;
+  $('share').checked = false;
+  $('form').hidden = false;
+}
+function closeForm() { $('form').hidden = true; draft = null; }
+
+function formError(text) { $('formError').textContent = text; $('formError').hidden = false; }
+
+function saveForm() {
+  if (!draft) return;
+  var name = $('setName').value.trim();
+  var d = draft;
+  if (d.kind === 'paste') {
+    var values = $('paste').value.split(/\r?\n/).map(function (v) { return v.trim(); }).filter(Boolean);
+    if (!values.length) return formError('Paste at least one value.');
+    d = { kind: 'text', columns: [{ name: name || 'List', values: values }] };
+  }
+  if (!name) return formError('Give it a name.');
+  d.name = name;
+  if (d.kind === 'text' && d.columns.length === 1) d.columns[0].name = name;
+  d.id = 'ds' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  d.scope = $('share').checked ? 'file' : 'me';
+  if (d.kind === 'image' && d.scope === 'file') return formError('Images can only be saved for you. Figma limits shared file data to text.');
+  post({ type: 'save', dataset: d });
+  closeForm();
+}
+
+// ---------- parsing uploads ----------
+
+function parseCSV(text, sep) {
+  var rows = [], row = [], cell = '', q = false;
+  for (var i = 0; i < text.length; i++) {
+    var c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+      else cell += c;
+    } else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cell); rows.push(row); row = []; cell = '';
+    } else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows.filter(function (r) { return r.some(function (v) { return v.trim(); }); });
+}
+
+function columnsFromRows(rows) {
+  if (!rows.length) return [];
+  var head = rows[0];
+  if (head.length === 1) {
+    // A single column: treat the first line as a header only if it looks like one.
+    return [{ name: head[0].trim() || 'Values', values: rows.slice(1).map(function (r) { return r[0].trim(); }).filter(Boolean) }];
+  }
+  return head.map(function (h, i) {
+    return {
+      name: h.trim() || 'Column ' + (i + 1),
+      values: rows.slice(1).map(function (r) { return (r[i] || '').trim(); })
+    };
+  }).filter(function (c) { return c.values.some(Boolean); });
+}
+
+function columnsFromJSON(data) {
+  if (data && !Array.isArray(data) && typeof data === 'object') {
+    var keys = Object.keys(data);
+    if (keys.every(function (k) { return Array.isArray(data[k]); })) {
+      return keys.map(function (k) { return { name: k, values: data[k].map(String) }; });
+    }
+    var arr = keys.map(function (k) { return data[k]; }).filter(Array.isArray)[0];
+    if (arr) data = arr;
+  }
+  if (!Array.isArray(data)) throw new Error('Expected a list of values or rows.');
+  if (data.every(function (v) { return typeof v !== 'object' || v === null; })) {
+    return [{ name: 'Values', values: data.map(String) }];
+  }
+  var names = [];
+  data.forEach(function (o) { Object.keys(o || {}).forEach(function (k) { if (names.indexOf(k) === -1) names.push(k); }); });
+  return names.map(function (k) {
+    return { name: k, values: data.map(function (o) { var v = o && o[k]; return v === undefined || v === null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v); }) };
+  });
+}
+
+function readText(file) {
+  return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsText(file); });
+}
+
+// Downscale so a set of photos fits in Figma's per-plugin storage.
+function readImage(file) {
+  return new Promise(function (res, rej) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      var max = 800, s = Math.min(1, max / Math.max(img.width, img.height));
+      var c = document.createElement('canvas');
+      c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      res(file.type === 'image/png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); rej(new Error('Could not read ' + file.name)); };
+    img.src = url;
+  });
+}
+
+function baseName(n) { return n.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').trim(); }
+
+async function handleFiles(files) {
+  files = Array.prototype.slice.call(files);
+  if (!files.length) return;
+  var images = files.filter(function (f) { return /^image\//.test(f.type); });
+  var docs = files.filter(function (f) { return !/^image\//.test(f.type); });
+  try {
+    if (images.length) {
+      var srcs = [];
+      for (var i = 0; i < images.length; i++) srcs.push(await readImage(images[i]));
+      openDraft({ kind: 'image', name: images.length === 1 ? baseName(images[0].name) : 'Images', images: srcs });
+      return;
+    }
+    var f = docs[0], text = await readText(f), cols;
+    if (/\.json$/i.test(f.name)) cols = columnsFromJSON(JSON.parse(text));
+    else if (/\.txt$/i.test(f.name)) cols = [{ name: baseName(f.name), values: text.split(/\r?\n/).map(function (v) { return v.trim(); }).filter(Boolean) }];
+    else cols = columnsFromRows(parseCSV(text, /\.tsv$/i.test(f.name) || (text.indexOf('\t') !== -1 && text.split('\n')[0].indexOf(',') === -1) ? '\t' : (text.split('\n')[0].split(';').length > text.split('\n')[0].split(',').length ? ';' : ',')));
+    if (!cols.length) throw new Error('No values found in ' + f.name + '.');
+    openDraft({ kind: 'text', name: baseName(f.name), columns: cols });
+  } catch (e) {
+    openPaste();
+    formError((e && e.message) || 'Could not read that file.');
+  }
+}
+
+// ---------- wiring ----------
+
+$('search').addEventListener('input', render);
+$('orderSeq').onclick = function () { setOrder('sequential'); };
+$('orderRand').onclick = function () { setOrder('random'); };
+$('cancel').onclick = closeForm;
+$('save').onclick = saveForm;
+$('form').addEventListener('keydown', function (e) {
+  if (e.key === 'Escape') closeForm();
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || e.target.id === 'setName')) { e.preventDefault(); saveForm(); }
+});
+$('file').addEventListener('change', function () { handleFiles(this.files); this.value = ''; });
+
+var dragDepth = 0;
+document.addEventListener('dragenter', function (e) { e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+document.addEventListener('dragleave', function () { if (--dragDepth <= 0) { dragDepth = 0; document.body.classList.remove('dragging'); } });
+document.addEventListener('dragover', function (e) { e.preventDefault(); });
+document.addEventListener('drop', function (e) {
+  e.preventDefault(); dragDepth = 0; document.body.classList.remove('dragging');
+  handleFiles(e.dataTransfer.files);
+});
+
+window.onmessage = function (e) {
+  var msg = e.data && e.data.pluginMessage;
+  if (!msg) return;
+  if (msg.type === 'datasets') { datasets = msg.datasets; render(); }
+  if (msg.type === 'selection') { selection = msg; renderStatus(); }
+};
+
+render();
+post({ type: 'ready' });
+</script>
+</body>
+</html>
